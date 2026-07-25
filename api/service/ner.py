@@ -50,7 +50,8 @@ class NER:
     def inference(self, text):
     
         words = self.segmenter.word_segment(text)
-        words = " ".join(words).split()
+        segmented = " ".join(words)
+        words = segmented.split()
         # words = text.split()
         tokenized = self.tokenizer(words, is_split_into_words=True, return_tensors="np", padding="max_length", max_length=self.model_cfg['max_len'])
         input_ids = tokenized.input_ids
@@ -90,5 +91,5 @@ class NER:
                 output_tags[current_tag].append(' '.join(current_words))
                 current_tag = suffix
                 current_words = [token]
-        return dict(output_tags)
+        return segmented, dict(output_tags)
 

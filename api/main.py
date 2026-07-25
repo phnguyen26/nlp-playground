@@ -211,11 +211,12 @@ def translate(text: str) -> dict[str, str]:
         )
 
 @app.post("/api/ner")
-def extract_entities(text: str) -> dict[str, dict[str, List[str]]]:
+def extract_entities(text: str):
     try:
         ner = get_service("ner")
-        entities = ner.inference(text)
-        return {"entities": entities}
+        segmented, entities = ner.inference(text)
+        return {"entities": entities,
+                "segmented": segmented}
     except Exception as e:
         raise HTTPException(
             status_code=500,
