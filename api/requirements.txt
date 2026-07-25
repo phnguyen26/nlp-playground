@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+
+transformers
+tokenizers
+py_vncorenlp
+
+pyyaml
+numpy
+
+onnxruntime
+onnxscript
