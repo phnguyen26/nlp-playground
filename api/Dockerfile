@@ -1,18 +1,32 @@
 FROM python:3.14-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-jre \
+    procps \
+    curl \
+    wget \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user \
+    PATH=/home/user/.local/bin:$PATH \
+    JAVA_HOME=/usr/lib/jvm/default-java
 
-COPY  requirements.txt /app/
+
+WORKDIR $HOME/app
+
+COPY --chown=user requirements.txt $HOME/app/
 
 
-RUN RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --user torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir --user -r requirements.txt
 
-COPY . /app/
+COPY  --chown=user . $HOME/app/
 
-EXPOSE 8000
+EXPOSE 7860
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7860"]
  
 
