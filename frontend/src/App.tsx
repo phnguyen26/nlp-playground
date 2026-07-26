@@ -849,13 +849,13 @@ function App() {
     }
 
     return tabOrder.reduce((count, tabId) => {
-      return status?.models[tabId]?.state === 'ready' ? count + 1 : count
+      return status?.models?.[tabId]?.state === 'ready' ? count + 1 : count
     }, 0)
   }, [status, totalModelCount])
 
-  const currentModelState = status?.models[currentTab.model]?.state ?? 'loading'
+  const currentModelState = status?.models?.[currentTab.model]?.state ?? 'loading'
   const currentModelReady = currentModelState === 'ready'
-  const currentModelError = status?.models[currentTab.model]?.error
+  const currentModelError = status?.models?.[currentTab.model]?.error
   const topStatusTone = countTone(readyModelCount, totalModelCount, Boolean(status?.error))
 
   const runInference = async (tabId: TabId, value: string, signal?: AbortSignal) => {
@@ -1277,7 +1277,7 @@ function App() {
               (() => {
                 const modelPrefix = activeTab === 'ner' ? '/assets/ner/' : activeTab === 'pos' ? '/assets/pos/' : '/assets/nmt/'
                 const modelGalleryItems = galleryItems.filter((g) => g.src.startsWith(modelPrefix))
-                const modelState = status?.models[currentTab.model]?.state
+                const modelState = status?.models?.[currentTab.model]?.state
                 const tensorboardUrl = modelLinks[currentTab.model]?.tensorboard ?? ''
                 const isNmt = currentTab.model === 'nmt'
                 return (
