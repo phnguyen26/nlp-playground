@@ -3,15 +3,15 @@ import { FormEvent, useEffect, useMemo, useState, type MouseEvent } from 'react'
 type TabId = 'nmt' | 'pos' | 'ner'
 type ModelKey = 'nmt' | 'pos' | 'ner'
 
-type ApiStatus = 'loading' | 'ready' | 'error'
+type ModelState = 'loading' | 'ready' | 'error'
 
 type ModelStatus = {
-  state: 'pending' | 'loading' | 'ready' | 'error'
+  state: ModelState,
   error: string | null
 }
 
 type StatusResponse = {
-  status: ApiStatus
+  count: number
   error: string | null
   models: Record<ModelKey, ModelStatus>
 }
@@ -585,6 +585,27 @@ function statusTone(status?: string) {
   return 'bg-amber-300 shadow-[0_0_16px_rgba(252,211,77,0.8)]'
 }
 
+function countTone(readyCount: number, totalCount: number, hasError: boolean) {
+  if (hasError) {
+    return {
+      dot: 'bg-rose-400 shadow-[0_0_16px_rgba(251,113,133,0.8)]',
+      badge: 'border-rose-300/20 bg-rose-500/10 text-rose-100',
+    }
+  }
+
+  if (readyCount >= totalCount) {
+    return {
+      dot: 'bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.8)]',
+      badge: 'border-emerald-300/20 bg-emerald-500/10 text-emerald-100',
+    }
+  }
+
+  return {
+    dot: 'bg-amber-300 shadow-[0_0_16px_rgba(252,211,77,0.8)]',
+    badge: 'border-white/10 bg-white/5 text-slate-300',
+  }
+}
+
 function parseApiError(payload: unknown, fallback: string) {
   if (typeof payload === 'string' && payload.trim().length > 0) {
     return payload
@@ -781,6 +802,7 @@ function App() {
 
   const currentTab = tabs.find((tab) => tab.id === activeTab) ?? tabs[0]
   const currentText = inputs[activeTab]
+  const totalModelCount = tabOrder.length
 
   useEffect(() => {
     let cancelled = false
@@ -796,12 +818,12 @@ function App() {
       } catch {
         if (!cancelled) {
           setStatus({
-            status: 'loading',
-            error: null,
+            count: 0,
+            error: 'Unable to fetch API status.',
             models: {
-              nmt: { state: 'pending', error: null },
-              pos: { state: 'pending', error: null },
-              ner: { state: 'pending', error: null },
+              nmt: { state: 'loading', error: null },
+              pos: { state: 'loading', error: null },
+              ner: { state: 'loading', error: null },
             },
           })
         }
@@ -820,6 +842,21 @@ function App() {
       }
     }
   }, [])
+
+  const readyModelCount = useMemo(() => {
+    if (typeof status?.count === 'number') {
+      return Math.max(0, Math.min(totalModelCount, status.count))
+    }
+
+    return tabOrder.reduce((count, tabId) => {
+      return status?.models[tabId]?.state === 'ready' ? count + 1 : count
+    }, 0)
+  }, [status, totalModelCount])
+
+  const currentModelState = status?.models[currentTab.model]?.state ?? 'loading'
+  const currentModelReady = currentModelState === 'ready'
+  const currentModelError = status?.models[currentTab.model]?.error
+  const topStatusTone = countTone(readyModelCount, totalModelCount, Boolean(status?.error))
 
   const runInference = async (tabId: TabId, value: string, signal?: AbortSignal) => {
     const trimmedValue = value.trim()
@@ -878,7 +915,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (status?.status !== 'ready') {
+    if (!currentModelReady) {
       return
     }
 
@@ -891,7 +928,7 @@ function App() {
       controller.abort()
       window.clearTimeout(timeoutId)
     }
-  }, [activeTab, currentText, status?.status])
+  }, [activeTab, currentModelReady, currentText])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -942,10 +979,8 @@ function App() {
     })
   }
 
-  const statusText = status?.status
-
-
-  const isBlocking = status?.status !== 'ready'
+  const statusText = `${readyModelCount}/${totalModelCount} ready`
+  const isBlocking = !currentModelReady
   const inputPanelActive = activePanel === 'input'
 
   return (
@@ -958,23 +993,21 @@ function App() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#5f8cff,#4fd8bc)] font-['Space_Grotesk'] text-lg font-bold text-slate-950 shadow-[0_10px_28px_rgba(69,140,255,0.3)]">
-                  N
+                <div className="font-['FiraCode'] flex h-11 w-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#5f8cff,#4fd8bc)] font-['Space_Grotesk'] text-lg font-bold text-slate-950 shadow-[0_10px_28px_rgba(69,140,255,0.3)]">
+                  NLP
                 </div>
                 <div>
                   <h1 className=" text-2xl font-bold tracking-tight text-white sm:text-[2rem]">
-                    NLP PLayground
+                    Playground
                   </h1>
-                  {/* <p className="mt-1 text-sm text-slate-400">
-                    Bo cong cu xu ly ngon ngu tu nhien
-                  </p> */}
+                  
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3 lg:self-center">
-              <div className="flex items-center gap-3 self-start rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300">
-                <span className={`status-dot ${statusTone(status?.status)}`} />
+              <div className={`flex items-center gap-3 self-start rounded-full border px-4 py-2 text-sm ${topStatusTone.badge}`}>
+                <span className={`status-dot ${topStatusTone.dot}`} />
                 <span>{statusText}</span>
               </div>
               <a
@@ -1085,7 +1118,9 @@ function App() {
                           ? 'Inferencing...'
                           : errors[activeTab]
                             ? 'An error occured.'
-                            : 'Successful'}
+                            : isBlocking
+                              ? currentModelError ?? 'Model is still downloading.'
+                              : 'Successful'}
                       </span>
 
                       <button
@@ -1115,6 +1150,12 @@ function App() {
                             : `${entitySummary.reduce((sum, [, values]) => sum + values.length, 0)} entities`}
                       </span>
                     </div>
+
+                    {isBlocking ? (
+                      <div className="mb-4 rounded-2xl border border-amber-300/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                        {currentModelError ?? `${currentTab.title} is not ready yet. ${statusText}.`}
+                      </div>
+                    ) : null}
 
                     {errors[activeTab] ? (
                       <div className="mb-4 rounded-2xl border border-rose-300/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
@@ -1263,7 +1304,7 @@ function App() {
                             </button>
                           ) : null}
                           <span className={`status-dot ${statusTone(modelState)}`} />
-                          <span>{modelState ?? 'pending'}</span>
+                          <span>{modelState ?? 'loading'}</span>
                         </div>
                       </div>
 
@@ -1341,68 +1382,6 @@ function App() {
           </section>
         </main>
       </div>
-
-      {isBlocking ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 px-4 backdrop-blur-md">
-          <div className="glass-panel w-full max-w-xl rounded-[28px] p-6 sm:p-8">
-            <div className="mb-6 flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#5f8cff,#4fd8bc)] font-['Space_Grotesk'] text-xl font-bold text-slate-950 shadow-[0_12px_32px_rgba(69,140,255,0.32)]">
-                N
-              </div>
-              <div>
-                <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-sky-300">
-                  NLP Studio
-                </p>
-                <h3 className="font-['Space_Grotesk'] text-2xl font-bold text-white">
-                  {status?.status === 'error' ? 'Khong the nap day du mo hinh' : 'Dang khoi tao toan bo mo hinh'}
-                </h3>
-              </div>
-            </div>
-
-            <p className="mb-5 text-sm leading-6 text-slate-300">
-              {status?.status === 'error'
-                ? status.error ?? 'Da xay ra loi trong qua trinh tai mo hinh.'
-                : 'UI se mo khoa ngay khi ca 3 mo hinh san sang. Ban co the giu man hinh nay trong khi backend tai trong nen.'}
-            </p>
-
-            <div className="mb-5 grid gap-3">
-              {tabs.map((tab) => {
-                const modelState = status?.models[tab.model]?.state ?? 'pending'
-                const modelError = status?.models[tab.model]?.error
-                return (
-                  <div
-                    key={tab.id}
-                    className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/4 px-4 py-3"
-                  >
-                    <div>
-                      <p className="font-medium text-white">{tab.title}</p>
-                      {modelError ? <p className="mt-1 text-sm text-rose-200">{modelError}</p> : null}
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-slate-300">
-                      {modelState === 'loading' || modelState === 'pending' ? (
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-sky-300" />
-                      ) : (
-                        <span className={`status-dot ${statusTone(modelState)}`} />
-                      )}
-                      <span>
-                        {modelState === 'ready'
-                          ? 'Ready'
-                          : modelState === 'error'
-                            ? 'Error'
-                            : 'Loading'}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-
-            <p className="text-xs uppercase tracking-[0.16em] text-slate-500">
-              Trang thai duoc dong bo tu /api/status
-            </p>
-          </div>
-        </div>
-      ) : null}
 
       {tooltip ? (
         <div
