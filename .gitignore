@@ -1,4 +1,5 @@
 __pycache__/
+dist/
 node_modules/
 package-lock.json
 *buildinfo
