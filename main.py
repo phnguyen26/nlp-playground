@@ -20,8 +20,8 @@ MODEL_NAMES = ("nmt", "ner", "pos")
 
 
 model_lock = Lock()
-model_status = {
-    "state": "loading",
+model_status = { 
+    "count": 0,
     "models": {name: {"state": "pending", "error": None} for name in MODEL_NAMES},
     "error": None,
 }
@@ -97,9 +97,10 @@ def set_model_state(name, state, error=None):
         }
 
 
-def set_global_state(state, error=None):
+def set_global_state(cnt, error=None):
+    global model_status
     with model_lock:
-        model_status["state"] = state
+        model_status["count"] += cnt
         model_status["error"] = error
 
 
@@ -110,7 +111,7 @@ def load_all_models():
         "pos": lambda: Tagging(load_pos_model()),
     }
 
-    set_global_state("loading")
+    set_global_state(0)
 
     for name, loader in loaders.items():
         set_model_state(name, "loading")
@@ -118,13 +119,11 @@ def load_all_models():
         try:
             services[name] = loader()
             set_model_state(name, "ready")
+            set_global_state(1)
         except Exception as exc:
             error_message = f"{type(exc).__name__}: {exc}"
             set_model_state(name, "error", error_message)
-            set_global_state("error", f"{name} failed to load: {error_message}")
-            # return
-
-    set_global_state("ready")
+          
 
 
 def ensure_loader_started():
@@ -139,24 +138,14 @@ def ensure_loader_started():
 
 
 def get_service(name):
-    current_state = model_status["state"]
     service_state = model_status["models"][name]
 
     if service_state["state"] != "ready":
-        if current_state == "error":
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "error": model_status["error"] or service_state["error"] or "Model loading failed",
-                    "status": current_state,
-                },
-            )
-
         raise HTTPException(
             status_code=503,
             detail={
-                "error": f"{name} model is still loading",
-                "status": current_state,
+                "error": service_state["error"] or f"{name} model is still loading",
+                "status": service_state["state"],
             },
         )
 
@@ -182,20 +171,13 @@ def health() -> dict[str, object]:
     with model_lock:
         return {
             "status": "ok",
-            "models": {
-                "state": model_status["state"],
-            },
         }
 
 
 @app.get("/api/status")
 def status() -> dict[str, object]:
     with model_lock:
-        return {
-            "status": model_status["state"],
-            "error": model_status["error"],
-            "models": model_status["models"],
-        }
+        return model_status
 
 
 @app.post("/api/translate")
@@ -204,6 +186,8 @@ def translate(text: str) -> dict[str, str]:
         translater = get_service("nmt")
         translation = translater.translate(text)
         return {"translation": translation}
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         raise HTTPException(
             status_code=500, 
@@ -217,6 +201,8 @@ def extract_entities(text: str):
         segmented, entities = ner.inference(text)
         return {"entities": entities,
                 "segmented": segmented}
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -228,6 +214,8 @@ def pos_tagging(text: str):
     try:
         pos_tagger = get_service("pos")
         return pos_tagger.predict(text)
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         raise HTTPException(
             status_code=500,
