@@ -1168,7 +1168,7 @@ function App() {
                         <div className="rounded-[22px] border border-white/10 bg-slate-950/72 p-5">
                           
                           <p className="min-h-[220px] whitespace-pre-wrap text-lg leading-8 text-slate-100">
-                            {results.nmt ?? (<p className="text-sm text-slate-400">Output will appear here.</p>)}
+                            {results?.nmt ?? (<p className="text-sm text-slate-400">Output will appear here.</p>)}
                           </p>
                         </div>
                       </div>
