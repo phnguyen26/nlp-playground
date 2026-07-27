@@ -1,7 +1,7 @@
 <h1 align="center">NLP Playground</h1>
 
 <p align="center">
-  A React + TypeScript web interface for exploring practical Vietnamese NLP tasks.
+  A React + TypeScript web interface for exploring practical NLP tasks.
 </p>
 
 <p align="center">
@@ -15,12 +15,12 @@
 ## Tasks
 
 - English → Vietnamese translation
-- Part-of-speech tagging
+- English Part-of-speech tagging
 - Vietnamese medical named-entity recognition
 
 ## API
 
-The backend is available as a Hugging Face Space: [API documentation](https://phnguyencs-nlp-playground.hf.space/docs).
+The backend API is available at [🤗 phnguyencs/nlp-playground](https://huggingface.co/spaces/phnguyencs/nlp-playground/tree/main) space.
 
 ## Models
 
