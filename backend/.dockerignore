@@ -1,0 +1,6 @@
+.git
+.vscode
+models
+runs
+__pycache__
+*.py[cod]
